@@ -1,0 +1,192 @@
+# Televízor ovládaný hlasom: Claude + Home Assistant + NVIDIA Shield
+
+Poviem do telefónu „pusti včerajšie Televízne noviny“, „pretoč o päť minút dopredu“ alebo „čo to teraz hrá?“
+a televízor to spraví. Bez nového hardvéru: stačí Home Assistant, Android TV (u mňa NVIDIA Shield) a AI asistent,
+ktorý vie volať skripty Home Assistanta.
+
+Toto nie je hotový balík na inštaláciu. Je to **opis postupu a poučení**, ktoré vznikli za pár dní ladenia
+v rozhovoroch s Claudom (december 2026). Skripty sú šité na moje aplikácie a moju telku, ale postup sa dá
+zopakovať s inými.
+
+## Čo to vie
+
+- **Živé vysielanie** (Sweet TV): zapnúť telku, prepnúť kanál (číslo si asistent nájde v zozname kanálov podľa názvu), povedať, čo hrá.
+- **Archív**: nájsť reláciu v programe a pustiť ju spätne („minulonedeľné Nové bývanie“), pustiť od začiatku, pretáčať.
+- **Program**: „čo dávajú večer na Markíze“, „kedy ide tento film“, tipy podľa žánru kanála.
+- **Voyo, SkyShowtime, YouTube, Kodi**: nájsť titul, pustiť film alebo konkrétny diel, pretočiť, zistiť pozíciu,
+  v Kodi prepnúť zvukovú stopu a titulky.
+- **Samotný Shield**: hlasitosť, tlačidlá ovládača, otvorenie aplikácie, časovač vypnutia, stav.
+- **Svetlá pri telke**: zapnú sa a zhasnú s televízorom.
+
+## Ako je to poskladané
+
+```
+hlas / text
+   │
+   ▼
+AI asistent (Claude v mobile alebo v počítači; cez Assist aj Gemini, Grok, GPT)
+   │   volá nástroje cez MCP
+   ▼
+Home Assistant – integrácia „MCP Server“
+   │   skripty: jeden skript = jedna vec, ktorú človek chce
+   ▼
+integrácia „Android Debug Bridge“  ──►  Shield: stlačenia tlačidiel, spúšťanie aplikácií, čítanie stavu
+integrácia „Kodi“                  ──►  Kodi: presné príkazy bez stláčania
+verejný web poskytovateľa          ──►  program a katalóg (hľadanie bez klikania na telke)
+```
+
+Asistent nikdy nestláča tlačidlá sám. Vyberie skript, pošle mu pár údajov (kanál, názov, sekundy)
+a dostane späť krátku odpoveď, čo sa stalo.
+
+## Čo treba mať
+
+- Home Assistant s prístupom zvonka cez HTTPS (ja používam Home Assistant Cloud).
+- Android TV / Shield so zapnutým **ladením cez sieť** (Nastavenia → Možnosti pre vývojárov).
+- V Home Assistante integrácie **Android Debug Bridge** a **MCP Server**; pre Kodi aj integráciu **Kodi**.
+- AI asistenta, ktorému sa dá pridať vlastný konektor MCP (Claude: Nastavenia → Konektory → vlastný konektor,
+  adresa `https://<váš Home Assistant>/api/mcp`, prihlásenie účtom Home Assistanta).
+- Pre hľadanie na YouTube vlastný kľúč YouTube Data API (uložený v `secrets.yaml`, nikdy nie v skripte).
+
+## Postup v skratke
+
+1. **Pripojiť Shield.** Zapnúť ladenie cez sieť, v Home Assistante pridať Android Debug Bridge s adresou
+   televízora a na telke potvrdiť okno s povolením. Vznikne entita `media_player.…`.
+2. **Prvý príkaz.** Akcia `androidtv.adb_command` s príkazom `input keyevent KEYCODE_DPAD_RIGHT` stlačí šípku.
+   Príkaz je obyčajný shell – dá sa v ňom čítať stav, čakať, rozhodovať sa.
+3. **Pripojiť asistenta.** Pridať integráciu MCP Server a v asistentovi konektor. Skúška: nech asistent povie stav
+   jednej entity.
+4. **Zmapovať aplikáciu.** S asistentom prejsť obrazovky aplikácie: čo robí ktoré tlačidlo, kde je výber po
+   spustení, čo sa dá prečítať. Výsledok zapísať do súboru – ja ho volám „mapa aplikácie“.
+5. **Napísať skripty** podľa mapy, vyskúšať ich na telke, opraviť. Každú novú pascu hneď dopísať do mapy
+   aj do popisu skriptu.
+
+## Čo sa osvedčilo
+
+### 1. Skript na úmysel, nie na tlačidlo
+
+„Prepni kanál“, „pusti z archívu“, „čo hrá“, „pretoč“. Keď asistent skladá postup z jednotlivých stlačení,
+je to pomalé a nespoľahlivé – každé volanie trvá sekundu a asistent nevidí obrazovku.
+
+### 2. Popis skriptu je návod pre asistenta
+
+Hlasový chat v mobile nevidí nič iné než názvy a popisy skriptov. Do popisu preto píšem: kedy skript použiť
+(aj slovami, akými to poviem), aké má polia, ako dlho trvá, čo vráti a **čo nerobiť**. Príklad z praxe: kým
+v popise nebolo „menu nezatváraj tlačidlom Späť“, chat to skúšal dve minúty.
+
+### 3. Odpoveď do desiatich sekúnd
+
+Hlasový chat čaká na jeden nástroj približne 10 sekúnd. Skript, ktorý trvá minútu (pustenie dielu seriálu),
+preto odpovie hneď („púšťam, znova nevolaj“), prácu dokončí na pozadí a výsledok sa dá zistiť druhým
+rýchlym skriptom.
+
+### 4. Nič naslepo: sonda → jedno stlačenie → sonda
+
+Najväčší zdroj chýb bola pevná postupnosť tlačidiel. Aplikácia si pamätá, kde bol výber, vyskočí reklama,
+niekto medzitým listoval ovládačom – a postupnosť skončí inde. Lepšie je pred každým stlačením zistiť stav:
+
+| Spôsob | Rýchlosť | Na čo je |
+|---|---|---|
+| `dumpsys activity <balík>` | ~0,5 s | ktoré časti obrazovky sú viditeľné a kde je výber |
+| `uiautomator dump` | 2–3 s | texty na obrazovke; počas videa na celej obrazovke nevráti nič |
+| `dumpsys media_session` | ~0,5 s | pozícia a názov, ak ich aplikácia hlási (YouTube, SkyShowtime áno) |
+| `screencap` | 1–3 s | keď nič iné nejde; chránené video je na snímke čierne, ovládacie prvky vidno |
+| `dumpsys audio` | ~0,3 s | či aplikácia naozaj hrá zvuk (overenie pri čiernom obraze) |
+
+Celý príklad je v [priklady/zavri_menu.yaml](priklady/zavri_menu.yaml).
+
+### 5. Viac stlačení v jednom príkaze, ale krátko
+
+Každé volanie ADB má asi sekundu réžie, takže tlačidlá s pauzami idú spolu v jednom shell príkaze.
+Jeden príkaz však nesmie trvať dlhšie než približne 9 sekúnd, inak spojenie vyprší.
+
+### 6. Údaje z webu, nie z obrazovky
+
+Program a katalógy má poskytovateľ na verejnom webe. Skript si reláciu nájde tam (deň, poradie v programe,
+adresa titulu) a na telke už iba rýchlo prejde na známe miesto alebo otvorí priamy odkaz
+(`am start -a android.intent.action.VIEW -d <adresa> <balík>`). Hľadanie tak trvá sekundu namiesto minúty.
+Rešpektujte pravidlá webu (robots.txt) a kde existuje oficiálne API, použite ho.
+
+### 7. Skript povie, či si je istý
+
+Odpovede majú pole typu `overene: true/false` a `cela_obrazovka: true/false`. Keď skript niečo iba
+predpokladá (napríklad kanál po rýchlom prepnutí), povie to a asistent to má povedať aj mne.
+
+### 8. Zámok, aby sa dva chaty nebili
+
+Pomocník `input_text` drží „kto práve ovláda telku a dokedy“. Každý skript, ktorý stláča tlačidlá, najprv
+počká, kým je voľno, zamkne a na konci odomkne. Zámok má čas vypršania, aby ho spadnutý skript nenechal
+visieť.
+
+### 9. Zobudiť zo šetriča
+
+Shield po pár minútach zapne šetrič obrazovky a prvé stlačenie ho iba zobudí. Skripty preto na začiatku
+skontrolujú `dumpsys power` a ak treba, pošlú `KEYCODE_WAKEUP`.
+
+### 10. Pamäť mimo rozhovoru
+
+Rozhovor s asistentom sa skončí a nový nevie nič. Čo má vedieť každý ďalší, je na troch miestach:
+v popisoch skriptov (vidí ich každý asistent), v mape aplikácie a v súbore s pravidlami, ktorý asistent
+číta na začiatku. Pravidlo: nový poznatok sa zapíše hneď, nie „potom“.
+
+### 11. Záloha a skúšanie
+
+Pred každou zmenou skriptu si asistent uloží jeho pôvodnú verziu. Nové veci skúša, keď telku nikto nepozerá,
+alebo s výslovným súhlasom – skúšanie prepína kanály a zmenšuje obraz.
+
+## Pasce jednotlivých aplikácií
+
+Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť.
+
+**Sweet TV**
+- Na celej obrazovke naživo šípka hore/dole prepína kanál; v archíve šípka dole otvára lištu.
+- Tlačidlo Späť na obrazovke so zoznamom kanálov vyjde z aplikácie.
+- Názov relácie a čas sú na lište iba ako obrázok. Pozícia v relácii sa preto počíta z programu.
+- Archív ukazuje relácie, ktoré v daný deň *začínajú*; program na webe je podľa UTC – pri počítaní poradia pozor na polnoc.
+- Stanice vysielajú s meškaním oproti programu (jedna aj dve minúty) – skript má tabuľku a po pustení z archívu pretočí.
+
+**Voyo**
+- Obraz je na snímke čierny a aplikácia nehlási pozíciu. Čas sa číta z panela prehrávača porovnaním číslic
+  so vzormi, že hrá, sa overuje zvukom.
+- Priamy odkaz otvorí detail titulu, nie konkrétny diel – diel sa vyberá v mriežke.
+- Po konci dielu sám pustí ďalší; diel uložený tesne pred koncom preskočí hneď.
+- Pri mnohých stlačeniach za sebou zrýchli krok pretáčania – pretáča sa v malých dávkach s pauzou.
+
+**SkyShowtime**
+- Priamy odkaz na film aj diel funguje. Pred ním sa môže ukázať výber profilu – skript ho spozná zo snímky.
+- Pozíciu hlási cez media session; pretáčanie ide po 10 sekundách.
+
+**YouTube**
+- Hľadanie cez YouTube Data API, pustenie priamym odkazom na video. Pozícia presne na sekundu.
+
+**Kodi**
+- Ovláda sa cez JSON-RPC (integrácia Kodi), nie tlačidlami: presná pozícia, pretáčanie, zvukové stopy, titulky.
+- Kým je na telke otvorené dialógové okno, Kodi na príkazy neodpovedá. Okno sa dá spoznať zo snímky obrazovky.
+- Pred každým krokom vie Kodi ukázať na telke krátku bublinu („Pretáčam o 10 s“) – vidno, čo asistent robí.
+
+## Bezpečnosť
+
+- Ladenie cez sieť znamená, že televízor ovláda každý, kto je v domácej sieti a má povolenie. Nechajte ho len
+  v sieti, ktorej veríte.
+- Konektor MCP s účtom správcu dáva asistentovi celý Home Assistant. Ak máte v ňom dvere či garáž, rozmyslite si,
+  čo ktorému asistentovi sprístupníte. Pre asistenta, ktorý má iba ovládať, stačí bežný účet a adresa
+  `/api/mcp/assist` – vidí len entity sprístupnené hlasovému asistentovi.
+- Home Assistant nové entity prehrávačov sprístupní hlasovému asistentovi sám. Po pridaní novej entity
+  skontrolujte, čo je sprístupnené.
+- Kľúče a heslá patria do `secrets.yaml`, nie do skriptov ani do rozhovoru.
+
+## Obmedzenia
+
+- Skripty sú krehké voči zmenám aplikácií: nové rozloženie obrazovky znamená novú mapu.
+- Súradnice pri čítaní zo snímky platia pre rozlíšenie 1920×1080.
+- „Čo hrá“ na živom vysielaní trvá asi 9 sekúnd a na chvíľu zmenší obraz – názov kanála sa inak prečítať nedá.
+- Chránené video sa nedá vidieť, iba ovládacie prvky okolo neho.
+
+## Ako začať s vlastnou telkou
+
+Asistentovi (ja som použil Claude Code s pripojeným Home Assistantom) stačí povedať zhruba toto:
+
+> Mám v Home Assistante pripojený Android TV cez Android Debug Bridge. Zmapuj aplikáciu X: ktoré tlačidlo čo robí,
+> kde je výber po spustení, čo sa dá prečítať. Zapíš si to do súboru. Potom sprav skript „prepni kanál“, ktorý
+> overí výsledok a vráti odpoveď. Pred každou zmenou sprav zálohu a neskúšaj, keď telku pozerám.
+
+A potom ladiť: povedať, čo nevyšlo, nechať to opraviť a zapísať.
