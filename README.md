@@ -19,7 +19,8 @@ zopakovať s inými.
 ## Čo to vie
 
 - **Živé vysielanie** (Sweet TV): zapnúť telku, prepnúť kanál (číslo si asistent nájde v zozname kanálov podľa názvu), povedať, čo hrá.
-- **Archív**: nájsť reláciu v programe a pustiť ju spätne („minulonedeľné Nové bývanie“), pustiť od začiatku, pretáčať.
+- **Archív**: nájsť reláciu v programe a pustiť ju spätne („minulonedeľné Nové bývanie“), pustiť od začiatku, pretáčať,
+  preskočiť reklamu („pretoč reklamu“).
 - **Program**: „čo dávajú večer na Markíze“, „kedy ide tento film“, tipy podľa žánru kanála.
 - **Voyo, SkyShowtime, YouTube, Kodi**: nájsť titul, pustiť film alebo konkrétny diel, pretočiť, zistiť pozíciu,
   v Kodi prepnúť zvukovú stopu a titulky.
@@ -157,6 +158,27 @@ v popisoch skriptov (vidí ich každý asistent), v mape aplikácie a v súbore 
 Pred každou zmenou skriptu si asistent uloží jeho pôvodnú verziu. Nové veci skúša, keď telku nikto nepozerá,
 alebo s výslovným súhlasom – skúšanie prepína kanály a zmenšuje obraz.
 
+### 12. Najprv zistiť, ako to robí človek ovládačom
+
+Sweet TV počas reklamy v archíve pretáčanie zablokuje. Ovládačom to ide takto: prepnúť na predošlú reláciu a späť.
+Po novom otvorení relácie je minútu voľné pretáčanie a na lište vidno žlté úseky reklám. Skript robí to isté:
+cez zoznam relácií pustí predošlú, tlačidlom „ďalšia“ sa vráti, zo snímky lišty prečíta, kde sa žltý úsek končí,
+a pretočí tesne zaň. Nemá žiadne pevné časy – každá relácia má reklamy inde, úseky číta pri každom volaní.
+Trvá to asi 40 sekúnd, preto odpovie hneď a pracuje na pozadí (bod 3).
+
+Čo sa pri tom ukázalo:
+
+- Polohu aj reklamy stačí čítať z jedného riadku pixelov lišty: biela je odohrané, žltá reklama. Lišta sa medzi
+  snímkami posúva o pár pixelov, preto sa všetko meria od jej začiatku.
+- Koľko pixelov je jedno stlačenie pretáčania, závisí od dĺžky relácie. Skript stlačí pár ráz, zmeria posun,
+  dopočíta zvyšok a na konci dorovná.
+- Lišta je pri nábehu a miznutí skreslená. Platí až vtedy, keď dve snímky po sebe ukážu to isté.
+- Prvý `screencap` v príkaze sa občas zasekne – dať mu časový limit a opakovať.
+- Šípky poslané naraz v jednom `input keyevent` sa pri pohybe po lište strácajú. Jedna šípka na volanie
+  a po nej overiť, kde je výber.
+- Príkaz dlhší než približne 9 sekúnd Home Assistant zahodí, hoci na zariadení dobehne. Dlhý krok treba rozdeliť
+  na krátke a stav si medzi nimi odkladať do súboru na zariadení.
+
 ## Pasce jednotlivých aplikácií
 
 Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť.
@@ -167,6 +189,9 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 - Názov relácie a čas sú na lište iba ako obrázok. Pozícia v relácii sa preto počíta z programu.
 - Archív ukazuje relácie, ktoré v daný deň *začínajú*; program na webe je podľa UTC – pri počítaní poradia pozor na polnoc.
 - Stanice vysielajú s meškaním oproti programu (jedna aj dve minúty) – skript má tabuľku a po pustení z archívu pretočí.
+- Počas reklamy v archíve je pretáčanie zablokované; po novom otvorení relácie je 60 sekúnd voľné a reklamy
+  sú na lište žlté úseky.
+- Naživo sa reklama preskočiť nedá – skript to povie a nič nestlačí.
 
 **Voyo**
 - Obraz je na snímke čierny a aplikácia nehlási pozíciu. Čas sa číta z panela prehrávača porovnaním číslic
@@ -204,6 +229,7 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 - Súradnice pri čítaní zo snímky platia pre rozlíšenie 1920×1080.
 - „Čo hrá“ na živom vysielaní trvá asi 9 sekúnd a na chvíľu zmenší obraz – názov kanála sa inak prečítať nedá.
 - Chránené video sa nedá vidieť, iba ovládacie prvky okolo neho.
+- Preskočenie reklamy je overené na jednej stanici (Markíza); na iných sa môže lišta správať inak.
 
 ## Ako začať s vlastnou telkou
 
