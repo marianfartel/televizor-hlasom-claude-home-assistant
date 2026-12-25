@@ -161,10 +161,11 @@ alebo s výslovným súhlasom – skúšanie prepína kanály a zmenšuje obraz.
 ### 12. Najprv zistiť, ako to robí človek ovládačom
 
 Sweet TV počas reklamy v archíve pretáčanie zablokuje. Ovládačom to ide takto: prepnúť na predošlú reláciu a späť.
-Po novom otvorení relácie je minútu voľné pretáčanie a na lište vidno žlté úseky reklám. Skript robí to isté:
-cez zoznam relácií pustí predošlú, tlačidlom „ďalšia“ sa vráti, zo snímky lišty prečíta, kde sa žltý úsek končí,
-a pretočí tesne zaň. Nemá žiadne pevné časy – každá relácia má reklamy inde, úseky číta pri každom volaní.
-Trvá to asi 40 sekúnd, preto odpovie hneď a pracuje na pozadí (bod 3).
+Po novom otvorení relácie je minútu voľné pretáčanie a na lište vidno žlté úseky reklám. Prvá verzia skriptu robila
+to isté a trvala asi 40 sekúnd. Potom sa ukázalo, že stačí v zozname relácií znova otvoriť tú, čo práve hrá.
+Skript si z lišty prečíta, kde sa žltý úsek končí, otvorí reláciu nanovo, zmeria, kde začala, a pretočí tesne
+za reklamu. Nemá žiadne pevné časy, každá relácia má reklamy inde. Trvá to asi 15 až 20 sekúnd, preto odpovie hneď
+a pracuje na pozadí (bod 3).
 
 Čo sa pri tom ukázalo:
 
@@ -178,6 +179,9 @@ Trvá to asi 40 sekúnd, preto odpovie hneď a pracuje na pozadí (bod 3).
   a po nej overiť, kde je výber.
 - Príkaz dlhší než približne 9 sekúnd Home Assistant zahodí, hoci na zariadení dobehne. Dlhý krok treba rozdeliť
   na krátke a stav si medzi nimi odkladať do súboru na zariadení.
+- V rýchlej dávke pretáčania sa občas jedno stlačenie stratí. Skript preto mieri tesne pred cieľ, zmeria polohu
+  a zvyšok pridá až potom.
+- Relácia sa po novom otvorení raz pustí od začiatku a raz pokračuje. Nepredpokladať, zmerať.
 
 ## Pasce jednotlivých aplikácií
 
