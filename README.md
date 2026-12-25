@@ -1,8 +1,11 @@
-# Televízor ovládaný hlasom: Claude + Home Assistant + NVIDIA Shield
+# Televízor s Android TV ovládaný hlasom: Claude + Home Assistant
 
 Poviem do telefónu „pusti včerajšie Televízne noviny“, „pretoč o päť minút dopredu“ alebo „čo to teraz hrá?“
-a televízor to spraví. Bez nového hardvéru: stačí Home Assistant, Android TV (u mňa NVIDIA Shield) a AI asistent,
+a televízor to spraví. Bez nového hardvéru: stačí Home Assistant, televízor alebo prehrávač s Android TV a AI asistent,
 ktorý vie volať skripty Home Assistanta.
+
+Postup platí pre Android TV všeobecne. Ja ho mám na prehrávači NVIDIA Shield, preto sa v texte a v ukážke
+spomína Shield.
 
 Toto nie je hotový balík na inštaláciu. Je to **opis postupu a poučení**, ktoré vznikli za pár dní ladenia
 v rozhovoroch s Claudom (december 2026). Skripty sú šité na moje aplikácie a moju telku, ale postup sa dá
@@ -65,7 +68,7 @@ Televízoru sa oplatí dať v routeri stálu adresu, inak ho Home Assistant po �
 
 ## Postup v skratke
 
-1. **Pripojiť Shield.** Zapnúť vývojársky režim a ladenie cez sieť (postup vyššie), v Home Assistante pridať
+1. **Pripojiť televízor.** Zapnúť vývojársky režim a ladenie cez sieť (postup vyššie), v Home Assistante pridať
    Android Debug Bridge s adresou televízora a na telke potvrdiť okno s povolením. Vznikne entita `media_player.…`.
 2. **Prvý príkaz.** Akcia `androidtv.adb_command` s príkazom `input keyevent KEYCODE_DPAD_RIGHT` stlačí šípku.
    Príkaz je obyčajný shell – dá sa v ňom čítať stav, čakať, rozhodovať sa.
