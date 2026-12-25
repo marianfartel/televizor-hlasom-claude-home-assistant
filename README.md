@@ -186,9 +186,9 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 
 - Ladenie cez sieť znamená, že televízor ovláda každý, kto je v domácej sieti a má povolenie. Nechajte ho len
   v sieti, ktorej veríte.
-- Konektor MCP s účtom správcu dáva asistentovi celý Home Assistant. Ak máte v ňom dvere či garáž, rozmyslite si,
-  čo ktorému asistentovi sprístupníte. Pre asistenta, ktorý má iba ovládať, stačí bežný účet a adresa
-  `/api/mcp/assist` – vidí len entity sprístupnené hlasovému asistentovi.
+- Konektor MCP s účtom správcu dáva asistentovi celý Home Assistant. Rozmyslite si, čo ktorému asistentovi
+  sprístupníte. Pre asistenta, ktorý má iba ovládať, stačí bežný účet a adresa `/api/mcp/assist` – vidí len entity
+  sprístupnené hlasovému asistentovi.
 - Home Assistant nové entity prehrávačov sprístupní hlasovému asistentovi sám. Po pridaní novej entity
   skontrolujte, čo je sprístupnené.
 - Kľúče a heslá patria do `secrets.yaml`, nie do skriptov ani do rozhovoru.
@@ -202,10 +202,8 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 
 ## Ako začať s vlastnou telkou
 
-Asistentovi (ja som použil Claude Code s pripojeným Home Assistantom) stačí povedať zhruba toto:
+V súbore [PROMPT.md](PROMPT.md) je hotový text na vloženie do AI asistenta. Doplníte svoju telku a aplikáciu
+a asistent s vami prejde celý postup: pripojenie, zmapovanie aplikácie, prvé skripty.
 
-> Mám v Home Assistante pripojený Android TV cez Android Debug Bridge. Zmapuj aplikáciu X: ktoré tlačidlo čo robí,
-> kde je výber po spustení, čo sa dá prečítať. Zapíš si to do súboru. Potom sprav skript „prepni kanál“, ktorý
-> overí výsledok a vráti odpoveď. Pred každou zmenou sprav zálohu a neskúšaj, keď telku pozerám.
-
-A potom ladiť: povedať, čo nevyšlo, nechať to opraviť a zapísať.
+Najlepšie to ide s asistentom, ktorý má prístup k vášmu Home Assistantu (ja som použil Claude Code s pripojeným
+Home Assistantom). Potom už len ladiť: povedať, čo nevyšlo, nechať to opraviť a zapísať.
