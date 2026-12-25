@@ -1,0 +1,122 @@
+# PRÍKLAD: skript Home Assistanta „Televízor – zavri menu“ (NVIDIA Shield, aplikácia Sweet TV)
+# Ukazuje tri veci z návodu: ZÁMOK (dva chaty naraz), ZOBUDENIE zo šetriča a postup
+# „sonda → jedno stlačenie → sonda“ namiesto stláčania naslepo.
+# Platí pre jednu verziu aplikácie a rozlíšenie 1920×1080 – berte ako vzor, nie ako hotovú vec.
+# Potrebuje: media_player.shield_oled_adb (integrácia Android Debug Bridge) a pomocníka
+# input_text.televizor_zamok_ovladania_shield_oled (dĺžka aspoň 100 znakov).
+alias: "Televízor – zavri menu (Shield OLED, Sweet TV)"
+icon: "mdi:fullscreen"
+mode: "parallel"
+max: 5
+description: "Zavrie v aplikácii Sweet TV zoznam kanálov / bočný panel / menu, ktoré ostalo cez obraz, a vráti živé vysielanie na CELÚ OBRAZOVKU. Kanál nemení. Použi, keď používateľ povie „daj preč menu“, „zavri zoznam kanálov“, „zavadzia mi panel“, „zmenšil sa mi obraz“. Volaj PRIAMO s návratom odpovede (return_response), nie cez script.turn_on; ~1 s keď netreba nič, ~4–7 s keď zatvára. Vráti {ok, cela_obrazovka, stav, krokov, poznamka}. Pole iba_over: true = iba zistí, či je celá obrazovka, a nič nestlačí. NEPOUŽÍVAJ namiesto neho tlačidlo Späť – na obrazovke so zoznamom vyjde zo Sweet TV. Funguje iba v Sweet TV, v iných aplikáciách nič nestlačí a povie to."
+fields:
+  iba_over:
+    name: "Iba over"
+    description: "true = iba zistí, či je televízia na celej obrazovke, a nič nestlačí (~1 s)"
+    required: false
+    selector:
+      boolean: {}
+sequence:
+  - alias: "ZÁMOK – počkaj, kým telku neovláda iný chat (max 2 min)"
+    wait_template: "{% set z = states('input_text.televizor_zamok_ovladania_shield_oled').split('|') %}{{ z|length < 3 or z[0] == context.id or z[2] == this.entity_id or is_state(z[2],'off') or (z[1]|float(0)) < as_timestamp(now()) }}"
+    timeout: "00:02:00"
+    continue_on_timeout: true
+  - alias: "ZÁMOK – je môj?"
+    variables:
+      zamok_moj: "{{ states('input_text.televizor_zamok_ovladania_shield_oled').split('|')[0] != context.id }}"
+  - alias: "ZÁMOK – zamkni"
+    if:
+      - condition: "template"
+        value_template: "{{ zamok_moj }}"
+    then:
+      - action: "input_text.set_value"
+        target:
+          entity_id: "input_text.televizor_zamok_ovladania_shield_oled"
+        data:
+          value: "{{ context.id }}|{{ (as_timestamp(now()) + 30)|int }}|{{ this.entity_id }}"
+  - alias: "ZOBUĎ – keď je Shield v šetriči obrazovky (po 5 min bez stlačenia), zobuď ho; inak stlačenia nezaberú a app_id ukazuje šetrič (21. 12. 2026)"
+    if:
+      - condition: "template"
+        value_template: "{{ zamok_moj and states('media_player.shield_oled_adb') not in ['off','unavailable','unknown'] }}"
+    then:
+      - action: "androidtv.adb_command"
+        target:
+          entity_id: "media_player.shield_oled_adb"
+        data:
+          command: "if dumpsys power | grep -q 'mWakefulness=Dreaming'; then input keyevent KEYCODE_WAKEUP; sleep 1.2; echo ZOBUDENE; else echo BDIE; fi"
+        response_variable: "zobud_odp"
+        continue_on_error: true
+      - if:
+          - condition: "template"
+            value_template: "{{ 'ZOBUDENE' in (zobud_odp|default('')|string) }}"
+        then:
+          - action: "homeassistant.update_entity"
+            target:
+              entity_id: "media_player.shield_oled_adb"
+            continue_on_error: true
+  - alias: "Premenné"
+    variables:
+      iba_over: "{{ iba_over | default(false) | bool(false) }}"
+      r: ""
+      log: ""
+  - alias: "SONDA + ZAVRETIE – 1. prechod. Sonda P = „dumpsys activity tv.sweet.tvplayer“ (~0,5 s): tv_constraint V = otvorená TV obrazovka so zoznamom, I = celá obrazovka; f = kde je výber. Z = podľa výberu stlačí jedno tlačidlo a sondu zopakuje (najviac 3 stlačenia na príkaz – adb príkaz smie trvať max ~9 s). ROVNAKÁ sonda P je v skriptoch co_hra a prepni_kanal – meniť naraz."
+    action: "androidtv.adb_command"
+    target:
+      entity_id: "media_player.shield_oled_adb"
+    data:
+      command: "P(){ dumpsys activity tv.sweet.tvplayer > /sdcard/sw.act 2>/dev/null; awk '/mResumed=/ && res == \"\" { res = ($0 ~ /mResumed=true/) ? \"1\" : \"0\" } /app:id\\/(category_recycler|channels_recycler|epg_recycler|view_navigation|bottom_controller)[} ]/ { lm=$6 } /app:id\\/tv_constraint[} ]/ { tv=substr($2,1,1) } /app:id\\/view_navigation[} ]/ { nav=substr($2,1,1) } /app:id\\/find_channel_for_number[} ]/ { num=substr($2,1,1) } /app:id\\/player_view_tv[} ]/ { pv=$4 } /app:id\\/control_container[} ]/ { getline; ov=substr($2,1,1) } $2 ~ /^[VIG][F.][E.]/ && $3 ~ /^.F/ { id=\"\"; if ($5 ~ /^#/) id=$6; f=id \"@\" lm } END { gsub(/app:id\\/|[}]/,\"\",f); print \"S res=\" res \" tv=\" tv \" nav=\" nav \" num=\" num \" pv=\" pv \" ov=\" ov \" f=\" f \" .\" }' /sdcard/sw.act; }; Z(){ k=0; while [ $k -lt 3 ]; do S=$(P); case \"$S\" in *\"res=1 tv=I nav=G num=I pv=0,0-1920,1080 \"*) echo \"CELA k=$k $S\"; return 0;; *\"res=1 tv=V \"*|*\"res=1 tv=I \"*) ;; *) echo \"NEZNAMY k=$k $S\"; return 1;; esac; case \"$S\" in *\" num=V \"*) sleep 1.5;; *\" f=full_screen@\"*) input keyevent KEYCODE_DPAD_CENTER; sleep 1;; *\" f=content@channels_recycler \"*) input keyevent KEYCODE_DPAD_RIGHT; sleep 0.3;; *\"@category_recycler \"*) input keyevent KEYCODE_DPAD_DOWN; sleep 0.3;; *\"@epg_recycler \"*) input keyevent KEYCODE_DPAD_UP; sleep 0.3;; *\"@view_navigation \"*) input keyevent KEYCODE_DPAD_DOWN; sleep 0.3;; *) sleep 0.7;; esac; echo \"krok $k $S\"; k=$((k+1)); done; S=$(P); case \"$S\" in *\"res=1 tv=I nav=G num=I pv=0,0-1920,1080 \"*) echo \"CELA k=$k $S\";; *) echo \"ESTE k=$k $S\";; esac; }; O(){ S=$(P); case \"$S\" in *\"res=1 tv=I nav=G num=I pv=0,0-1920,1080 \"*) echo \"CELA k=0 $S\";; *) echo \"ESTE k=0 $S\";; esac; }; {{ 'O' if iba_over else 'Z' }}"
+    response_variable: "odp"
+    continue_on_error: true
+  - variables:
+      r: "{% set o = odp | default({}) %}{{ ((o.get('media_player.shield_oled_adb') or {}).get('adb_response') or '') if o is mapping else '' }}"
+  - variables:
+      log: "{{ r }}"
+  - alias: "ZAVRETIE – ďalšie prechody, kým nie je celá obrazovka (najviac 2×)"
+    repeat:
+      while:
+        - condition: "template"
+          value_template: "{{ not iba_over and repeat.index <= 2 and (r.split('\\n') | select | list | last | default('')).startswith('ESTE') }}"
+      sequence:
+        - action: "androidtv.adb_command"
+          target:
+            entity_id: "media_player.shield_oled_adb"
+          data:
+            command: "P(){ dumpsys activity tv.sweet.tvplayer > /sdcard/sw.act 2>/dev/null; awk '/mResumed=/ && res == \"\" { res = ($0 ~ /mResumed=true/) ? \"1\" : \"0\" } /app:id\\/(category_recycler|channels_recycler|epg_recycler|view_navigation|bottom_controller)[} ]/ { lm=$6 } /app:id\\/tv_constraint[} ]/ { tv=substr($2,1,1) } /app:id\\/view_navigation[} ]/ { nav=substr($2,1,1) } /app:id\\/find_channel_for_number[} ]/ { num=substr($2,1,1) } /app:id\\/player_view_tv[} ]/ { pv=$4 } /app:id\\/control_container[} ]/ { getline; ov=substr($2,1,1) } $2 ~ /^[VIG][F.][E.]/ && $3 ~ /^.F/ { id=\"\"; if ($5 ~ /^#/) id=$6; f=id \"@\" lm } END { gsub(/app:id\\/|[}]/,\"\",f); print \"S res=\" res \" tv=\" tv \" nav=\" nav \" num=\" num \" pv=\" pv \" ov=\" ov \" f=\" f \" .\" }' /sdcard/sw.act; }; Z(){ k=0; while [ $k -lt 3 ]; do S=$(P); case \"$S\" in *\"res=1 tv=I nav=G num=I pv=0,0-1920,1080 \"*) echo \"CELA k=$k $S\"; return 0;; *\"res=1 tv=V \"*|*\"res=1 tv=I \"*) ;; *) echo \"NEZNAMY k=$k $S\"; return 1;; esac; case \"$S\" in *\" num=V \"*) sleep 1.5;; *\" f=full_screen@\"*) input keyevent KEYCODE_DPAD_CENTER; sleep 1;; *\" f=content@channels_recycler \"*) input keyevent KEYCODE_DPAD_RIGHT; sleep 0.3;; *\"@category_recycler \"*) input keyevent KEYCODE_DPAD_DOWN; sleep 0.3;; *\"@epg_recycler \"*) input keyevent KEYCODE_DPAD_UP; sleep 0.3;; *\"@view_navigation \"*) input keyevent KEYCODE_DPAD_DOWN; sleep 0.3;; *) sleep 0.7;; esac; echo \"krok $k $S\"; k=$((k+1)); done; S=$(P); case \"$S\" in *\"res=1 tv=I nav=G num=I pv=0,0-1920,1080 \"*) echo \"CELA k=$k $S\";; *) echo \"ESTE k=$k $S\";; esac; }; Z"
+          response_variable: "odp2"
+          continue_on_error: true
+        - variables:
+            r: "{% set o = odp2 | default({}) %}{{ ((o.get('media_player.shield_oled_adb') or {}).get('adb_response') or '') if o is mapping else '' }}"
+        - variables:
+            log: "{{ log ~ '\\n' ~ r }}"
+  - alias: "VYHODNOTENIE – posledný riadok odpovede (CELA / ESTE / NEZNAMY + stav)"
+    variables:
+      posl: "{{ (r.split('\\n') | select | list | last | default('')) }}"
+  - variables:
+      cela: "{{ posl.startswith('CELA') }}"
+      krokov: "{{ log.count('krok ') }}"
+      popredie: "{{ 'res=1 ' in posl }}"
+  - alias: "Keď sa celá obrazovka nepodarila, zruš značku tvfull – ďalšie prepni_kanal pôjde plnou cestou s overením"
+    if:
+      - condition: "template"
+        value_template: "{{ not cela and not iba_over and popredie }}"
+    then:
+      - action: "androidtv.adb_command"
+        target:
+          entity_id: "media_player.shield_oled_adb"
+        data:
+          command: "rm -f /sdcard/sw.state; echo ok"
+        continue_on_error: true
+  - variables:
+      vysledok: "{% set stav %}{% if not posl %}neviem zistiť – Shield neodpovedal{% elif cela %}celá obrazovka{{ ' (lišta prehrávača ešte svieti, do pár sekúnd zmizne sama)' if ' ov=V ' in posl else '' }}{% elif not popredie %}Sweet TV nie je v popredí{% elif ' tv=V ' in posl %}otvorená TV obrazovka so zoznamom kanálov{% elif ' num=V ' in posl %}zadáva sa číslo kanála{% else %}iná obrazovka Sweet TV{% endif %}{% endset %}{% set pozn %}{% if cela and krokov == 0 %}Nič nebolo treba zavrieť.{% elif cela %}Zoznam kanálov je zavretý, televízia je na celej obrazovke. Kanál sa nemenil.{% elif iba_over %}Iba zistený stav, nič som nestláčal. Zavrieť: zavolaj tento skript bez iba_over.{% elif not popredie %}Tento skript zatvára iba menu Sweet TV; teraz je v popredí {{ state_attr('media_player.shield_oled_adb','app_id') or 'iná aplikácia' }}. Nič som nestlačil. V iných aplikáciách: script.shield_oled_ovladac s tlačidlom spat.{% else %}Nepodarilo sa. Pomôže: script.shield_oled_ovladac s tlačidlom domov a hneď potom script.shield_oled_prepni_kanal s číslom kanála (~25 s).{% endif %}{% endset %}{{ {'ok': cela, 'cela_obrazovka': cela, 'stav': stav | trim, 'krokov': krokov, 'poznamka': pozn | trim} }}"
+  - alias: "ZÁMOK – uvoľni"
+    if:
+      - condition: "template"
+        value_template: "{{ zamok_moj|default(false) and states('input_text.televizor_zamok_ovladania_shield_oled').split('|')[0] == context.id }}"
+    then:
+      - action: "input_text.set_value"
+        target:
+          entity_id: "input_text.televizor_zamok_ovladania_shield_oled"
+        data:
+          value: "volno"
+  - stop: "hotovo"
+    response_variable: "vysledok"
