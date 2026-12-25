@@ -47,10 +47,26 @@ a dostane späť krátku odpoveď, čo sa stalo.
   adresa `https://<váš Home Assistant>/api/mcp`, prihlásenie účtom Home Assistanta).
 - Pre hľadanie na YouTube vlastný kľúč YouTube Data API (uložený v `secrets.yaml`, nikdy nie v skripte).
 
+### Ako zapnúť vývojársky režim na Shielde / Android TV
+
+Možnosti pre vývojárov sú v televízore skryté, kým ich neodomknete:
+
+1. Otvorte **Nastavenia → Predvoľby zariadenia → Informácie** (na Google TV: Nastavenia → Systém → Informácie).
+2. Zíďte na riadok **Zostava** (podľa verzie aj „Číslo zostavy“, „Zostava Android TV OS“ alebo „Build“)
+   a stlačte na ňom OK **sedemkrát za sebou**. Ukáže sa hlásenie, že ste vývojár.
+3. Vráťte sa o krok späť. V Predvoľbách zariadenia (na Google TV v časti Systém) pribudla položka
+   **Možnosti pre vývojárov**.
+4. V nej zapnite **Ladenie cez sieť** (Network debugging). Na Shielde je to samostatný prepínač; na iných
+   televízoroch sa môže volať „Ladenie cez USB“ alebo „Bezdrôtové ladenie“.
+5. Pri prvom pripojení z Home Assistanta vyskočí na telke okno „Povoliť ladenie?“ – zaškrtnite
+   „Vždy povoliť z tohto počítača“ a potvrďte. Bez toho sa pripojenie po reštarte znova opýta.
+
+Televízoru sa oplatí dať v routeri stálu adresu, inak ho Home Assistant po čase nenájde.
+
 ## Postup v skratke
 
-1. **Pripojiť Shield.** Zapnúť ladenie cez sieť, v Home Assistante pridať Android Debug Bridge s adresou
-   televízora a na telke potvrdiť okno s povolením. Vznikne entita `media_player.…`.
+1. **Pripojiť Shield.** Zapnúť vývojársky režim a ladenie cez sieť (postup vyššie), v Home Assistante pridať
+   Android Debug Bridge s adresou televízora a na telke potvrdiť okno s povolením. Vznikne entita `media_player.…`.
 2. **Prvý príkaz.** Akcia `androidtv.adb_command` s príkazom `input keyevent KEYCODE_DPAD_RIGHT` stlačí šípku.
    Príkaz je obyčajný shell – dá sa v ňom čítať stav, čakať, rozhodovať sa.
 3. **Pripojiť asistenta.** Pridať integráciu MCP Server a v asistentovi konektor. Skúška: nech asistent povie stav
