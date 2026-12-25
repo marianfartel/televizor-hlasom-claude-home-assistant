@@ -1,11 +1,16 @@
 # Televízor s Android TV ovládaný hlasom: Claude + Home Assistant
 
+<img src="telka-ktora-pocuva.png" alt="Telka, ktorá počúva: hlas → AI asistent → skripty v Home Assistante → telka" width="420">
+
 Poviem do telefónu „pusti včerajšie Televízne noviny“, „pretoč o päť minút dopredu“ alebo „čo to teraz hrá?“
 a televízor to spraví. Bez nového hardvéru: stačí Home Assistant, televízor alebo prehrávač s Android TV a AI asistent,
 ktorý vie volať skripty Home Assistanta.
 
 Postup platí pre Android TV všeobecne. Ja ho mám na prehrávači NVIDIA Shield, preto sa v texte a v ukážke
 spomína Shield.
+
+**Kto to spravil:** všetky skripty naprogramoval a odladil Claude (AI asistent od Anthropic) priamo v mojom
+Home Assistante. Môj bol iba nápad a hovoril som mu, čo nefunguje. Aj tento návod napísal on.
 
 Toto nie je hotový balík na inštaláciu. Je to **opis postupu a poučení**, ktoré vznikli za pár dní ladenia
 v rozhovoroch s Claudom (december 2026). Skripty sú šité na moje aplikácie a moju telku, ale postup sa dá
