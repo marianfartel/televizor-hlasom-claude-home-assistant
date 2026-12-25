@@ -20,7 +20,7 @@ zopakovať s inými.
 
 - **Živé vysielanie** (Sweet TV): zapnúť telku, prepnúť kanál (číslo si asistent nájde v zozname kanálov podľa názvu), povedať, čo hrá.
 - **Archív**: nájsť reláciu v programe a pustiť ju spätne („minulonedeľné Nové bývanie“), pustiť od začiatku, pretáčať,
-  preskočiť reklamu („pretoč reklamu“).
+  preskočiť reklamu („pretoč reklamu“) alebo ju nechať preskakovať automaticky.
 - **Program**: „čo dávajú večer na Markíze“, „kedy ide tento film“, tipy podľa žánru kanála.
 - **Voyo, SkyShowtime, YouTube, Kodi**: nájsť titul, pustiť film alebo konkrétny diel, pretočiť, zistiť pozíciu,
   v Kodi prepnúť zvukovú stopu a titulky.
@@ -183,6 +183,22 @@ a pracuje na pozadí (bod 3).
   a zvyšok pridá až potom.
 - Relácia sa po novom otvorení raz pustí od začiatku a raz pokračuje. Nepredpokladať, zmerať.
 
+**Automaticky, bez povelu**
+
+Reklama v archíve sa dá spoznať aj bez stlačenia tlačidla: aplikácia počas nej zablokuje časovú os a vidno to
+vo výpise `dumpsys activity`, aj keď je lišta skrytá. Automatizácia v Home Assistante sa preto každých 8 sekúnd pozrie,
+či reklama beží. Keď ju uvidí dvakrát po sebe, spustí ten istý skript ako povel „pretoč reklamu“. V skúškach bola
+relácia späť do 25 sekúnd od zachytenia reklamy.
+
+Čo sa pri tom osvedčilo:
+
+- Vypínač v Home Assistante, ktorý sa dá prepnúť aj hlasom.
+- Naživo, pri pauze, v zozname kanálov a keď telku ovláda iný skript, automatizácia nerobí nič.
+- Každú reklamu skúsi iba raz. Keď to nevyjde, relácia sa neotvára dookola.
+- Relácia, ktorej prvá reklama začína do 25 sekúnd po začiatku, voľné pretáčanie nedostala. Nové otvorenie by ju
+  vrátilo na začiatok, preto ju skript nechá hrať.
+- Overiť, či kontrola nebrzdí obraz: počas merania nevypadla ani jedna z 1 382 snímok.
+
 ## Pasce jednotlivých aplikácií
 
 Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť.
@@ -195,6 +211,7 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 - Stanice vysielajú s meškaním oproti programu (jedna aj dve minúty) – skript má tabuľku a po pustení z archívu pretočí.
 - Počas reklamy v archíve je pretáčanie zablokované; po novom otvorení relácie je 60 sekúnd voľné a reklamy
   sú na lište žlté úseky.
+- Voľných 60 sekúnd sa novým otvorením relácie neobnoví, kým neuplynú tie predošlé.
 - Naživo sa reklama preskočiť nedá – skript to povie a nič nestlačí.
 
 **Voyo**
@@ -233,7 +250,8 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 - Súradnice pri čítaní zo snímky platia pre rozlíšenie 1920×1080.
 - „Čo hrá“ na živom vysielaní trvá asi 9 sekúnd a na chvíľu zmenší obraz – názov kanála sa inak prečítať nedá.
 - Chránené video sa nedá vidieť, iba ovládacie prvky okolo neho.
-- Preskočenie reklamy je overené na jednej stanici (Markíza); na iných sa môže lišta správať inak.
+- Preskočenie reklamy je overené na dvoch staniciach (Markíza a JOJ); na iných sa môže lišta správať inak.
+  Krátke spoty, ktoré aplikácia na lište neoznačí ako reklamu, sa nepreskočia.
 
 ## Ako začať s vlastnou telkou
 
