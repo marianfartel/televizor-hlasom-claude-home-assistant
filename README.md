@@ -163,41 +163,59 @@ alebo s výslovným súhlasom – skúšanie prepína kanály a zmenšuje obraz.
 Sweet TV počas reklamy v archíve pretáčanie zablokuje. Ovládačom to ide takto: prepnúť na predošlú reláciu a späť.
 Po novom otvorení relácie je minútu voľné pretáčanie a na lište vidno žlté úseky reklám. Prvá verzia skriptu robila
 to isté a trvala asi 40 sekúnd. Potom sa ukázalo, že stačí v zozname relácií znova otvoriť tú, čo práve hrá.
-Skript si z lišty prečíta, kde sa žltý úsek končí, otvorí reláciu nanovo, zmeria, kde začala, a pretočí tesne
-za reklamu. Nemá žiadne pevné časy, každá relácia má reklamy inde. Trvá to asi 15 až 20 sekúnd, preto odpovie hneď
-a pracuje na pozadí (bod 3).
+Skript si z lišty prečíta, kde sa žltý úsek končí, otvorí reláciu nanovo a ťukne na časovú os presne tam, kde sa
+reklama končí. Nemá žiadne pevné časy, každá relácia má reklamy inde. Trvá to asi 11 až 13 sekúnd, preto odpovie
+hneď a pracuje na pozadí (bod 3).
 
 Čo sa pri tom ukázalo:
 
 - Polohu aj reklamy stačí čítať z jedného riadku pixelov lišty: biela je odohrané, žltá reklama. Lišta sa medzi
   snímkami posúva o pár pixelov, preto sa všetko meria od jej začiatku.
-- Koľko pixelov je jedno stlačenie pretáčania, závisí od dĺžky relácie. Skript stlačí pár ráz, zmeria posun,
-  dopočíta zvyšok a na konci dorovná.
+- Na časovú os sa dá ťuknúť príkazom `input tap`. Jeden skok nahradí desiatky stlačení a trafí na 4 až 8 sekúnd
+  presne. Ťukať iba vtedy, keď je lišta overene na obrazovke, inak sa trafí niečo iné.
 - Lišta je pri nábehu a miznutí skreslená. Platí až vtedy, keď dve snímky po sebe ukážu to isté.
 - Prvý `screencap` v príkaze sa občas zasekne – dať mu časový limit a opakovať.
 - Šípky poslané naraz v jednom `input keyevent` sa pri pohybe po lište strácajú. Jedna šípka na volanie
   a po nej overiť, kde je výber.
 - Príkaz dlhší než približne 9 sekúnd Home Assistant zahodí, hoci na zariadení dobehne. Dlhý krok treba rozdeliť
   na krátke a stav si medzi nimi odkladať do súboru na zariadení.
-- V rýchlej dávke pretáčania sa občas jedno stlačenie stratí. Skript preto mieri tesne pred cieľ, zmeria polohu
-  a zvyšok pridá až potom.
 - Relácia sa po novom otvorení raz pustí od začiatku a raz pokračuje. Nepredpokladať, zmerať.
 
 **Automaticky, bez povelu**
 
 Reklama v archíve sa dá spoznať aj bez stlačenia tlačidla: aplikácia počas nej zablokuje časovú os a vidno to
-vo výpise `dumpsys activity`, aj keď je lišta skrytá. Automatizácia v Home Assistante sa preto každých 8 sekúnd pozrie,
+vo výpise `dumpsys activity`, aj keď je lišta skrytá. Automatizácia v Home Assistante sa preto každé 3 sekundy pozrie,
 či reklama beží. Keď ju uvidí dvakrát po sebe, spustí ten istý skript ako povel „pretoč reklamu“. V skúškach bola
-relácia späť do 25 sekúnd od zachytenia reklamy.
+relácia späť asi do 15 sekúnd od zachytenia reklamy, s dlhými ukážkami asi do minúty.
 
 Čo sa pri tom osvedčilo:
 
 - Vypínač v Home Assistante, ktorý sa dá prepnúť aj hlasom.
 - Naživo, pri pauze, v zozname kanálov a keď telku ovláda iný skript, automatizácia nerobí nič.
-- Každú reklamu skúsi iba raz. Keď to nevyjde, relácia sa neotvára dookola.
-- Relácia, ktorej prvá reklama začína do 25 sekúnd po začiatku, voľné pretáčanie nedostala. Nové otvorenie by ju
-  vrátilo na začiatok, preto ju skript nechá hrať.
+- Každú reklamu skúsi najviac trikrát. Keď to nevyjde, relácia sa neotvára dookola.
+- Relácia, ktorej prvá reklama začína do 25 sekúnd po začiatku, voľné pretáčanie niekedy nedostane. Skript ju
+  otvorí nanovo, iba keď sa v nej predtým dalo pretáčať.
 - Overiť, či kontrola nebrzdí obraz: počas merania nevypadla ani jedna z 1 382 snímok.
+
+**Ukážky pred reklamou a po nej**
+
+Upútavky na iné programy aplikácia na lište žltou neoznačí, takže po preskočení reklamy ešte niekoľko minút bežali.
+Pomohol nápad z diskusie: sledovať logo v rohu. Namiesto loga stanice sa lepšie osvedčil **vekový znak** (7, 12, 15),
+lebo upútavky majú iný znak alebo žiadny. Pri starých filmoch 4:3 bez znaku poslúžia čierne pásy na bokoch.
+
+- Znak sa skript naučí sám asi za 45 sekúnd filmu: porovnáva snímky rohu obrazovky a nechá si iba body, ktoré ostali
+  červené na všetkých. Naučené znaky si pamätá.
+- Keď znak zmizne a na lište sa blíži žltý úsek, preskakovať sa začne už od upútaviek.
+- Po reklame skript skáče po 30 sekundách dopredu, kým znak znova neuvidí, a tam zastane. Hľadá najviac 9 minút,
+  inak sa vráti na pôvodné miesto.
+- Presnosť nie je všetko. Staršia verzia po nájdení filmu ešte skákala späť, aby trafila presný začiatok, a pri
+  pozeraní to rušilo. Radšej prísť najviac o pol minúty filmu.
+- Dĺžku ukážok si skript zapamätá. V ďalšom bloku toho istého filmu skočí rovno blízko konca.
+- Hľadanie beží na pozadí priamo na zariadení a Home Assistant iba čaká na výsledok. Jeden skok tak trvá asi
+  3,5 sekundy namiesto desiatich.
+
+V skúške na JOJ zmizlo asi 9 minút reklám a ukážok približne za minútu, ďalší blok toho istého filmu asi za 35 sekúnd.
+Na Markíze bola takmer 9-minútová reklama preč za 13 sekúnd.
 
 ## Pasce jednotlivých aplikácií
 
@@ -251,7 +269,7 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 - „Čo hrá“ na živom vysielaní trvá asi 9 sekúnd a na chvíľu zmenší obraz – názov kanála sa inak prečítať nedá.
 - Chránené video sa nedá vidieť, iba ovládacie prvky okolo neho.
 - Preskočenie reklamy je overené na dvoch staniciach (Markíza a JOJ); na iných sa môže lišta správať inak.
-  Krátke spoty, ktoré aplikácia na lište neoznačí ako reklamu, sa nepreskočia.
+  Upútavky sa preskočia, iba keď má film vekový znak alebo čierne pásy 4:3. Z filmu môže ujsť najviac asi pol minúty.
 
 ## Ako začať s vlastnou telkou
 
