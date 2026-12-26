@@ -22,6 +22,7 @@ zopakovať s inými.
 - **Archív**: nájsť reláciu v programe a pustiť ju spätne („minulonedeľné Nové bývanie“), pustiť od začiatku, pretáčať,
   preskočiť reklamu („pretoč reklamu“) alebo ju nechať preskakovať automaticky.
 - **Program**: „čo dávajú večer na Markíze“, „kedy ide tento film“, tipy podľa žánru kanála.
+- **Filmy s hercom**: „vyhľadaj filmy s Bruceom Willisom“ – asistent povie, čo sa z nich dá pustiť v televízii, na Voyo a na SkyShowtime.
 - **Voyo, SkyShowtime, YouTube, Kodi**: nájsť titul, pustiť film alebo konkrétny diel, pretočiť, zistiť pozíciu,
   v Kodi prepnúť zvukovú stopu a titulky.
 - **Samotný Shield**: hlasitosť, tlačidlá ovládača, otvorenie aplikácie, časovač vypnutia, stav.
@@ -217,6 +218,30 @@ lebo upútavky majú iný znak alebo žiadny. Pri starých filmoch 4:3 bez znaku
 V skúške na JOJ zmizlo asi 9 minút reklám a ukážok približne za minútu, ďalší blok toho istého filmu asi za 35 sekúnd.
 Na Markíze bola takmer 9-minútová reklama preč za 13 sekúnd.
 
+### 13. Čakať na obrazovku, nie na hodiny
+
+Prvé verzie skriptov mali medzi krokmi pevné pauzy: otvor aplikáciu, počkaj 8 sekúnd, stlač OK, počkaj 6 sekúnd.
+Pauza musí stačiť aj v najhoršom prípade, takže sa zbytočne čaká skoro vždy. Teraz sa skript opakovane
+pozerá, či sa žiadaná obrazovka už ukázala, a hneď pokračuje.
+
+| Čo sa púšťa | Predtým | Teraz |
+|---|---|---|
+| Relácia z archívu Sweet TV | 60 až 85 s | 19 až 37 s |
+| Diel seriálu na Voyo, aplikácia je vypnutá | asi 74 s | asi 25 s |
+| Diel seriálu na Voyo, aplikácia už beží | nemerané | 9 až 19 s |
+| Film na Voyo, aplikácia už beží | nemerané | 7 až 9 s |
+
+Čo pomohlo:
+
+- Obrazovku stačí spoznať podľa niekoľkých bodov snímky, napríklad podľa farby vybraného tlačidla. Jedna snímka
+  trvá na zariadení asi 0,3 sekundy.
+- V zoznamoch a mriežkach dielov sa stlačenia dajú poslať naraz v jednom `input keyevent`: 13 stlačení za 1,5 sekundy.
+  Na lište prehrávača v Sweet TV sa takto strácajú (bod 12), preto to treba v každej aplikácii vyskúšať.
+- Pred potvrdením overiť, čo je naozaj vybrané: v Sweet TV podľa času relácie, vo Voyo podľa rámika okolo dielu.
+- Opatrný a pomalý postup nechať iba tam, kde je potrebný. Diel uložený tesne pred koncom skript spozná podľa pásika
+  na dlaždici; iba vtedy ho najprv pozastaví a prečíta čas.
+- Keď sa obrazovka nerozpozná, skript má záložný postup s pevnými pauzami.
+
 ## Pasce jednotlivých aplikácií
 
 Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť.
@@ -230,6 +255,7 @@ Platí pre verzie z decembra 2026; po aktualizácii aplikácie sa môžu zmeniť
 - Počas reklamy v archíve je pretáčanie zablokované; po novom otvorení relácie je 60 sekúnd voľné a reklamy
   sú na lište žlté úseky.
 - Voľných 60 sekúnd sa novým otvorením relácie neobnoví, kým neuplynú tie predošlé.
+- V zozname relácií OK na dni, ktorý je už zvolený, nič nenačíta; treba prejsť šípkou doprava na relácie.
 - Naživo sa reklama preskočiť nedá – skript to povie a nič nestlačí.
 
 **Voyo**
